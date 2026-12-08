@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\BarangExport;
 use App\Models\Barang;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class BarangController
 {
-    public function index(Request $request)
+    private function buildFilteredQuery(Request $request)
     {
-        $katalog = config('katalog');
-        $query   = Barang::query();
+        $query = Barang::query();
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -34,17 +36,39 @@ class BarangController
             $query->where('sub_kategori', $request->sub_kategori);
         }
 
-        $barangs = $query->orderBy('nama_barang', 'asc')
-                         ->paginate(10)
-                         ->onEachSide(1)
-                         ->withQueryString();
+        return $query->orderBy('nama_barang', 'asc');
+    }
 
-        // Jika request berasal dari jQuery AJAX (Live Search, Filter, atau Pagination)
+    public function index(Request $request)
+    {
+        $katalog = config('katalog');
+        $barangs = $this->buildFilteredQuery($request)
+                        ->paginate(10)
+                        ->onEachSide(1)
+                        ->withQueryString();
+
         if ($request->ajax()) {
             return view('barang._table', compact('barangs'))->render();
         }
 
         return view('barang.index', compact('barangs', 'katalog'));
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $barangs  = $this->buildFilteredQuery($request)->get();
+        $fileName = 'laporan-data-barang-' . now()->format('Y-m-d-His') . '.xlsx';
+
+        return Excel::download(new BarangExport($barangs), $fileName);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $barangs  = $this->buildFilteredQuery($request)->get();
+        $pdf      = Pdf::loadView('exports.barang_pdf', compact('barangs'))->setPaper('a4', 'landscape');
+        $fileName = 'laporan-data-barang-' . now()->format('Y-m-d-His') . '.pdf';
+
+        return $pdf->download($fileName);
     }
 
     public function create()
@@ -80,7 +104,6 @@ class BarangController
 
     public function edit(Barang $barang)
     {
-        // Mendukung pengambilan detail barang dalam format JSON untuk Modal Edit AJAX
         if (request()->ajax()) {
             return response()->json([
                 'status' => 'success',

@@ -4,14 +4,20 @@
 
 @section('content')
 <div class="bg-white p-6 rounded-lg shadow-md">
-    <!-- Header & Tombol Export CSV (Khusus Admin) -->
+    <!-- Header & Tombol Export (Khusus Admin) -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <h2 class="text-xl font-bold text-gray-700">Riwayat Penjualan</h2>
         @if(auth()->user()->role === 'admin')
-            <a href="{{ route('kasir.exportCsv', request()->query()) }}" 
-               class="bg-emerald-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-emerald-700 transition text-center">
-                Export Excel / CSV
-            </a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('kasir.exportExcel', request()->query()) }}" 
+                   class="bg-emerald-600 text-white px-3.5 py-2 rounded text-sm font-medium hover:bg-emerald-700 transition text-center">
+                    Export XLSX
+                </a>
+                <a href="{{ route('kasir.exportPdf', request()->query()) }}" 
+                   class="bg-rose-600 text-white px-3.5 py-2 rounded text-sm font-medium hover:bg-rose-700 transition text-center">
+                    Export PDF
+                </a>
+            </div>
         @endif
     </div>
 

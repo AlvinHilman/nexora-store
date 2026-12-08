@@ -9,9 +9,20 @@
 
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <h2 class="text-xl font-bold text-gray-700">Data Barang</h2>
-        <button type="button" id="btn-tambah-barang" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 transition text-center">
-            + Tambah Barang
-        </button>
+        <div class="flex flex-wrap gap-2">
+            <a id="btn-export-excel-barang" href="{{ route('barang.exportExcel', request()->query()) }}"
+               class="bg-emerald-600 text-white px-3.5 py-2 rounded text-sm font-medium hover:bg-emerald-700 transition text-center">
+                Export XLSX
+            </a>
+            <a id="btn-export-pdf-barang" href="{{ route('barang.exportPdf', request()->query()) }}"
+               class="bg-rose-600 text-white px-3.5 py-2 rounded text-sm font-medium hover:bg-rose-700 transition text-center">
+                Export PDF
+            </a>
+            <button type="button" id="btn-tambah-barang"
+                    class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 transition text-center">
+                + Tambah Barang
+            </button>
+        </div>
     </div>
 
     <!-- Form Live Search & Filter 3 Tingkat (AJAX) -->
@@ -203,6 +214,15 @@ $(document).ready(function () {
     function fetchBarang(url = "{{ route('barang.index') }}") {
         currentPageUrl = url;
         $('#table-loading').removeClass('hidden');
+
+        const params = $.param({
+            search: $('#search-input').val(),
+            departemen: $('#filter-departemen').val(),
+            kategori: $('#filter-kategori').val(),
+            sub_kategori: $('#filter-sub-kategori').val()
+        });
+        $('#btn-export-excel-barang').attr('href', "{{ route('barang.exportExcel') }}?" + params);
+        $('#btn-export-pdf-barang').attr('href', "{{ route('barang.exportPdf') }}?" + params);
 
         $.ajax({
             url: url,

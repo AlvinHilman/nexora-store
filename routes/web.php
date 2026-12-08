@@ -3,9 +3,9 @@
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\BarangController;
 use App\Http\Controllers\KasirController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\UserController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -35,9 +35,18 @@ Route::middleware(['auth'])->group(function () {
 // Di dalam GRUP ADMIN:
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    
+    // Export Data Barang (XLSX & PDF)
+    Route::get('/barang/export/excel', [BarangController::class, 'exportExcel'])->name('barang.exportExcel');
+    Route::get('/barang/export/pdf', [BarangController::class, 'exportPdf'])->name('barang.exportPdf');
     Route::resource('barang', BarangController::class)->except('show');
+
     Route::resource('users', UserController::class)->except('show');
+
+    // Export Riwayat Transaksi (CSV, XLSX, & PDF)
     Route::get('/riwayat/export', [KasirController::class, 'exportCsv'])->name('kasir.exportCsv');
+    Route::get('/riwayat/export/excel', [KasirController::class, 'exportExcel'])->name('kasir.exportExcel');
+    Route::get('/riwayat/export/pdf', [KasirController::class, 'exportPdf'])->name('kasir.exportPdf');
     Route::delete('/transaksi/{id}', [KasirController::class, 'destroy'])->name('kasir.destroy')->whereNumber('id');
 });
 

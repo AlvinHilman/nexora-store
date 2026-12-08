@@ -8,6 +8,9 @@ use App\Models\Transaksi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Exports\TransaksiExport;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KasirController
 {
@@ -219,9 +222,20 @@ $transaksis = $query->orderBy('created_at', 'desc')
         return view('kasir.riwayat', compact('transaksis', 'kategoris'));
     }
 
-    public function exportCsv(Request $request)
+    public function exportExcel(Request $request)
     {
         $query = Transaksi::with(['kasir', 'detailTransaksis.barang'])->orderBy('created_at', 'desc');
+
+        if ($request->filled('search')) {
+            $search  = $request->search;
+            $cleanId = str_ireplace('TRX-', '', $search);
+            $query->where(function ($q) use ($search, $cleanId) {
+                $q->where('id_transaksi', $cleanId)
+                  ->orWhereHas('detailTransaksis.barang', function ($sub) use ($search) {
+                      $sub->where('nama_barang', 'like', "%{$search}%");
+                  });
+            });
+        }
 
         if ($request->filled('kategori')) {
             $kategori = $request->kategori;
@@ -231,31 +245,38 @@ $transaksis = $query->orderBy('created_at', 'desc')
         }
 
         $transaksis = $query->get();
-        $fileName   = 'laporan-penjualan-' . now()->format('Y-m-d-His') . '.csv';
+        $fileName   = 'laporan-penjualan-' . now()->format('Y-m-d-His') . '.xlsx';
 
-        return response()->streamDownload(function () use ($transaksis) {
-            $handle = fopen('php://output', 'w');
-            // Header CSV (gunakan titik koma agar otomatis terpisah kolom di Excel Indonesia)
-            fputcsv($handle, ['No. Nota', 'Tanggal', 'Kasir', 'Item Dibeli', 'Total Belanja', 'Bayar', 'Kembalian'], ';');
+        return Excel::download(new TransaksiExport($transaksis), $fileName);
+    }
 
-            foreach ($transaksis as $trx) {
-                $items = $trx->detailTransaksis->map(function ($d) {
-                    return ($d->barang->nama_barang ?? 'Item') . ' (' . $d->qty . 'x)';
-                })->implode(', ');
+    public function exportPdf(Request $request)
+    {
+        $query = Transaksi::with(['kasir', 'detailTransaksis.barang'])->orderBy('created_at', 'desc');
 
-                fputcsv($handle, [
-                    'TRX-' . $trx->id_transaksi,
-                    ($trx->tanggal ?? $trx->created_at)?->format('d/m/Y H:i'),
-                    $trx->kasir->name ?? 'Admin / Sistem',
-                    $items,
-                    $trx->total_harga,
-                    $trx->bayar,
-                    $trx->kembalian,
-                ], ';');
-            }
+        if ($request->filled('search')) {
+            $search  = $request->search;
+            $cleanId = str_ireplace('TRX-', '', $search);
+            $query->where(function ($q) use ($search, $cleanId) {
+                $q->where('id_transaksi', $cleanId)
+                  ->orWhereHas('detailTransaksis.barang', function ($sub) use ($search) {
+                      $sub->where('nama_barang', 'like', "%{$search}%");
+                  });
+            });
+        }
 
-            fclose($handle);
-        }, $fileName, ['Content-Type' => 'text/csv']);
+        if ($request->filled('kategori')) {
+            $kategori = $request->kategori;
+            $query->whereHas('detailTransaksis.barang', function ($q) use ($kategori) {
+                $q->where('kategori', $kategori);
+            });
+        }
+
+        $transaksis = $query->get();
+        $pdf        = Pdf::loadView('exports.transaksi_pdf', compact('transaksis'))->setPaper('a4', 'landscape');
+        $fileName   = 'laporan-penjualan-' . now()->format('Y-m-d-His') . '.pdf';
+
+        return $pdf->download($fileName);
     }
 
     public function destroy($id)
