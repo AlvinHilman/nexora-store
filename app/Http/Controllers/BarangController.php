@@ -34,10 +34,15 @@ class BarangController
             $query->where('sub_kategori', $request->sub_kategori);
         }
 
-$barangs = $query->orderBy('nama_barang', 'asc')
-                 ->paginate(10)
-                 ->onEachSide(1)
-                 ->withQueryString();
+        $barangs = $query->orderBy('nama_barang', 'asc')
+                         ->paginate(10)
+                         ->onEachSide(1)
+                         ->withQueryString();
+
+        // Jika request berasal dari jQuery AJAX (Live Search, Filter, atau Pagination)
+        if ($request->ajax()) {
+            return view('barang._table', compact('barangs'))->render();
+        }
 
         return view('barang.index', compact('barangs', 'katalog'));
     }
@@ -60,13 +65,29 @@ $barangs = $query->orderBy('nama_barang', 'asc')
             'stok'         => 'required|integer|min:0|max:1000000',
         ]);
 
-        Barang::create($data);
+        $barang = Barang::create($data);
+
+        if ($request->ajax()) {
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Barang baru berhasil ditambahkan!',
+                'data'    => $barang,
+            ], 201);
+        }
 
         return redirect()->route('barang.index')->with('success', 'Barang baru berhasil ditambahkan!');
     }
 
     public function edit(Barang $barang)
     {
+        // Mendukung pengambilan detail barang dalam format JSON untuk Modal Edit AJAX
+        if (request()->ajax()) {
+            return response()->json([
+                'status' => 'success',
+                'data'   => $barang,
+            ]);
+        }
+
         $katalog = config('katalog');
         return view('barang.edit', compact('barang', 'katalog'));
     }
@@ -90,15 +111,38 @@ $barangs = $query->orderBy('nama_barang', 'asc')
 
         $barang->update($data);
 
+        if ($request->ajax()) {
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Data barang berhasil diperbarui!',
+                'data'    => $barang,
+            ]);
+        }
+
         return redirect()->route('barang.index')->with('success', 'Data barang berhasil diperbarui!');
     }
 
-    public function destroy(Barang $barang)
+    public function destroy(Request $request, Barang $barang)
     {
         try {
             $barang->delete();
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Barang berhasil dihapus!',
+                ]);
+            }
+
             return redirect()->route('barang.index')->with('success', 'Barang berhasil dihapus!');
         } catch (QueryException $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Barang tidak dapat dihapus karena sudah tercatat di riwayat transaksi.',
+                ], 409);
+            }
+
             return redirect()->route('barang.index')->with('error', 'Barang tidak dapat dihapus karena sudah tercatat di riwayat transaksi.');
         }
     }
